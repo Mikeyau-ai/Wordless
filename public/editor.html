@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordless</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+  #editor { height: 100%; }
+  #msg { padding: 2rem; color: #444; }
+</style>
+</head>
+<body>
+<div id="msg">Opening document…</div>
+<div id="editor"></div>
+<script>
+(async () => {
+  const id = location.pathname.split('/').pop();
+  let name = localStorage.getItem('wordless-name');
+  if (!name) {
+    name = (prompt('Your name (shown to people editing with you)', '') || 'Guest').trim() || 'Guest';
+    localStorage.setItem('wordless-name', name);
+  }
+  let uid = localStorage.getItem('wordless-uid');
+  if (!uid) {
+    uid = crypto.getRandomValues(new Uint32Array(2)).join('');
+    localStorage.setItem('wordless-uid', uid);
+  }
+  const r = await fetch(`/api/docs/${id}/config?user=${encodeURIComponent(name)}&uid=${uid}`);
+  if (!r.ok) { document.getElementById('msg').textContent = 'Document not found.'; return; }
+  const { config, docServer } = await r.json();
+  document.title = config.document.title + ' - Wordless';
+  const s = document.createElement('script');
+  s.src = `${docServer}/web-apps/apps/api/documents/api.js`;
+  s.onload = () => {
+    document.getElementById('msg').remove();
+    new DocsAPI.DocEditor('editor', { ...config, width: '100%', height: '100%' });
+  };
+  s.onerror = () => {
+    document.getElementById('msg').textContent = 'Could not reach the editing server.';
+  };
+  document.head.append(s);
+})();
+</script>
+</body>
+</html>

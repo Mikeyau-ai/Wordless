@@ -1,0 +1,27 @@
+# Runs Wordless, ONLYOFFICE Docs and Caddy (automatic HTTPS) on one server.
+# Set DOMAIN and JWT_SECRET in a .env file next to this one.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN}
+      INTERNAL_URL: http://app:3000
+      DOCSERVER_URL: https://${DOMAIN}/office
+      JWT_SECRET: ${JWT_SECRET}
+    volumes: [wordless-data:/data]
+  onlyoffice:
+    image: onlyoffice/documentserver:latest
+    restart: unless-stopped
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET}
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+    volumes: [onlyoffice-data:/var/www/onlyoffice/Data, onlyoffice-lib:/var/lib/onlyoffice]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data]
+volumes: { wordless-data: {}, onlyoffice-data: {}, onlyoffice-lib: {}, caddy-data: {} }

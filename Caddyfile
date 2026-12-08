@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	handle_path /office/* {
+		reverse_proxy onlyoffice:80 {
+			header_up X-Forwarded-Prefix /office
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+	reverse_proxy app:3000
+}

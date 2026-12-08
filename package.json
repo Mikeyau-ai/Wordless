@@ -1,0 +1,17 @@
+{
+  "name": "wordless",
+  "version": "1.0.0",
+  "description": "Open, edit and co-edit .docx files",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0"
+  }
+}

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordless</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Wordless</div>
+  <div class="actions">
+    <button id="newBtn" class="primary">New document</button>
+    <label class="button">Open .docx<input id="fileInput" type="file" accept=".docx" multiple hidden></label>
+  </div>
+</header>
+<main>
+  <div id="drop" class="drop">Drop .docx files here to open them</div>
+  <table class="docs">
+    <thead><tr><th>Name</th><th>Last edited</th><th></th></tr></thead>
+    <tbody id="list"></tbody>
+  </table>
+  <p id="empty" class="empty" hidden>No documents yet. Create one or open a .docx.</p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

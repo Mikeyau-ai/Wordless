@@ -1,0 +1,21 @@
+:root { --accent: #3b5bdb; --line: #e4e6eb; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #1f2328; background: #f7f8fa; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; background: #fff; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 20px; letter-spacing: .2px; }
+.actions { display: flex; gap: 10px; }
+button, .button { font: inherit; font-size: 14px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+button:hover, .button:hover { background: #f0f2f5; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary:hover { background: #3048b8; }
+.danger { color: #c92a2a; }
+main { max-width: 1000px; margin: 28px auto; padding: 0 20px; }
+.drop { border: 2px dashed #cfd4dc; border-radius: 10px; padding: 22px; text-align: center; color: #6b7280; margin-bottom: 22px; }
+.drop.over { border-color: var(--accent); color: var(--accent); background: #eef2ff; }
+.docs { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.docs th, .docs td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.docs th { color: #6b7280; font-weight: 500; background: #fafbfc; }
+.doc { color: var(--accent); text-decoration: none; font-weight: 500; }
+.row-actions { text-align: right; white-space: nowrap; }
+.row-actions > * { margin-left: 6px; padding: 4px 10px; font-size: 13px; }
+.empty { text-align: center; color: #6b7280; }
