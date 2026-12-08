@@ -1,0 +1,33 @@
+{
+  "name": "wordless-desktop",
+  "productName": "Wordless",
+  "version": "0.1.0",
+  "description": "Open and edit Word documents with Wordless",
+  "author": "Sixth Day Studios",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.sixthdaystudios.wordless",
+    "productName": "Wordless",
+    "files": ["main.js", "preload.js", "sync.js", "pages/**", "package.json"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "fileAssociations": [
+      { "ext": "docx", "name": "Word Document", "description": "Word document", "role": "Editor" }
+    ],
+    "protocols": [{ "name": "Wordless", "schemes": ["wordless"] }],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Wordless-Setup-${version}.${ext}" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity", "icon": "build/icon.png" }
+  }
+}

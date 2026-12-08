@@ -16,6 +16,11 @@ people sign in there, and their files stay in their own Google Drive or OneDrive
   document (about 3 seconds) and stops it after `EDITOR_IDLE_MINUTES` (default 15) with nothing open.
   When Docker restarts, Wordless warms it up once (the slow ~35-second first start), then lets it sleep.
   `editor-switch` is the only thing with Docker access, and it can only inspect/start/stop that one container.
+- **Desktop app** (`desktop/`): an Electron window onto Wordless that opens `.docx` files from the computer
+  (double-click, or File > Open). It sends Wordless a copy (`/api/device/open`, kept in `DATA_DIR/device`
+  only while open), and writes each save back over the file: every Save in the editor, and once more
+  after the window closes. It signs in through the person's own browser (Google won't sign in inside
+  apps): `/desktop/link` hands a one-use pass back through a `wordless://` link. Needs the internet.
 
 ## Setting it up on a Windows PC (Docker Desktop + Cloudflare Tunnel)
 
@@ -47,7 +52,7 @@ You need Docker Desktop (set to start when you sign in) and about 4 GB of free R
 
 ### 4. Start Wordless (PowerShell)
 ```powershell
-cd "Y:\Wordless"
+cd "Y:\wordless"
 Copy-Item .env.example .env
 notepad .env          # fill in everything from steps 1-3 and four random strings
 docker compose up -d --build
@@ -65,10 +70,16 @@ Wordless starts hidden: admins see it, and you can tick it for other accounts on
 
 ## Updating
 ```powershell
-cd "Y:\Wordless"
+cd "Y:\wordless"
 git pull
 docker compose up -d --build
 ```
+
+## Desktop app
+The installer is built by GitHub Actions ("Desktop app" workflow) whenever `desktop/` changes: open the
+run on GitHub and download `Wordless-Setup` from its Artifacts. It isn't code-signed yet, so Windows
+SmartScreen asks "Run anyway" the first time. To run it from source: `cd desktop`, `npm install`, `npm start`
+(`WORDLESS_URL` points it at another server).
 
 ## Development
 `DEV_LOCAL_STORAGE=1` adds a pretend "Test folder" cloud in the data folder, so you can try everything

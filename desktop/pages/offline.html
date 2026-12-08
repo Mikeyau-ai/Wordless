@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Offline - Wordless</title><link rel="stylesheet" href="style.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'"></head>
+<body><div class="box">
+  <h1>Can't reach Wordless</h1>
+  <p>Check you're connected to the internet, then try again. Your file hasn't been changed.</p>
+  <button id="go">Try again</button>
+</div>
+<script>document.getElementById('go').onclick = () => window.wordlessDesktop.retry();</script>
+</body></html>

@@ -10,6 +10,7 @@ const path = require('path');
 const openDb = require('./db');
 const makeProviders = require('./providers');
 const editorPower = require('./editor-power');
+const deviceStore = require('./device');
 
 const env = process.env;
 const PORT = Number(env.PORT || 3000);
@@ -28,6 +29,7 @@ for (const k of ['JWT_SECRET', 'LAUNCH_KEY', 'SESSION_SECRET', 'TOKEN_KEY']) {
 const providers = makeProviders({ ...env, DATA_DIR });
 if (!Object.keys(providers).length) console.warn('No storage is set up: add Google and/or Microsoft keys (see .env.example).');
 const db = openDb(DATA_DIR, env.TOKEN_KEY);
+const device = deviceStore(DATA_DIR);   // files opened from the desktop app
 
 const power = editorPower({
   dockerUrl: env.DOCKER_URL ? env.DOCKER_URL.replace(/\/$/, '') : '',
@@ -63,6 +65,7 @@ function currentUser(req) {
   try { return jwt.verify(cookies(req)[SESSION] || '', env.SESSION_SECRET, { algorithms: ['HS256'] }); } catch { return null; }
 }
 const launchUrl = () => `${SITE_URL}/api/launch/wordless`;
+const RETURN_TO = /^\/(edit\/[a-f0-9]{24}|desktop\/link\?state=[a-f0-9]{32})$/;   // pages to come back to after signing in
 
 // Arriving from sixthdaystudios.com with a pass.
 app.get('/auth/sds', (req, res) => {
@@ -81,7 +84,21 @@ app.get('/auth/sds', (req, res) => {
   setCookie(res, SESSION, jwt.sign(user, env.SESSION_SECRET, { expiresIn: '7d' }), 7 * 24 * 3600);
   const next = cookies(req).wl_next;
   setCookie(res, 'wl_next', '', 0);
-  res.redirect(next && /^\/edit\/[a-f0-9]{24}$/.test(next) ? next : '/');
+  res.redirect(next && RETURN_TO.test(next) ? next : '/');
+});
+
+// The desktop app signs in through the person's own web browser (Google won't sign in inside apps):
+// the app opens /desktop/link?state=... there, and once signed in, the browser hands a one-use pass
+// back to the app through a wordless:// link. The app checks the state is the one it made, then
+// trades the pass for its own session at /auth/desktop.
+app.get('/auth/desktop', (req, res) => {
+  let t;
+  try { t = jwt.verify(String(req.query.pass || ''), env.SESSION_SECRET, { algorithms: ['HS256'], audience: 'wordless-desktop' }); }
+  catch { return res.status(403).send(page('Sign-in expired', 'That sign-in has expired. Please sign in again from the Wordless app.')); }
+  if (!t.jti || !db.usePass(t.jti, t.exp)) return res.status(403).send(page('Sign-in used', 'That sign-in was already used. Please sign in again from the Wordless app.'));
+  const user = { id: String(t.sub), email: String(t.email || ''), name: String(t.name || 'Someone') };
+  setCookie(res, SESSION, jwt.sign(user, env.SESSION_SECRET, { expiresIn: '30d' }), 30 * 24 * 3600);
+  res.redirect('/desktop');
 });
 
 app.get('/auth/logout', (req, res) => {
@@ -96,7 +113,7 @@ app.use((req, res, next) => {
   if (user) { req.user = user; return next(); }
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Please sign in again.' });
   // Remember a shared document link so it opens after sign-in.
-  if (/^\/edit\/[a-f0-9]{24}$/.test(req.path)) setCookie(res, 'wl_next', req.path, 600);
+  if (RETURN_TO.test(req.originalUrl)) setCookie(res, 'wl_next', req.originalUrl, 600);
   res.redirect(launchUrl());
 });
 app.use(express.static(path.join(__dirname, 'public')));
@@ -128,6 +145,7 @@ app.get('/connect/:provider/callback', async (req, res) => {
 });
 
 async function tokenFor(userId, providerId) {
+  if (providerId === 'device') return { prov: device, token: '' };
   const prov = providers[providerId];
   const conn = prov && db.getConnection(userId, providerId);
   if (!conn) throw Object.assign(new Error('not connected'), { status: 409 });
@@ -211,6 +229,64 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
+// ---- the desktop app --------------------------------------------------------
+// It sends a file from the computer, opens it in the editor, then fetches each saved version
+// (Save in the editor, and once more when everyone has closed it) to write back to the computer.
+app.post('/api/device/open', upload.single('file'), async (req, res) => {
+  if (!req.file || !/\.docx$/i.test(req.file.originalname)) return res.status(400).json({ error: 'Wordless opens Word (.docx) files.' });
+  try {
+    const name = cleanName((req.body && req.body.name) || req.file.originalname);
+    const f = await device.create('', name, req.file.buffer);
+    res.json({ id: db.docFor(req.user.id, 'device', f.id, f.name).id, version: 1 });
+  } catch (e) { fail(res, e); }
+});
+function deviceDoc(req, res) {
+  const d = db.doc(req.params.id);
+  if (!d || d.provider !== 'device' || d.owner_id !== req.user.id) { res.status(404).json({ error: 'gone' }); return null; }
+  return d;
+}
+app.get('/api/device/:id', (req, res) => {
+  const d = deviceDoc(req, res);
+  if (!d) return;
+  try { res.json({ version: device.version(d.file_id), editing: !!d.session_key }); }
+  catch { res.status(404).json({ error: 'gone' }); }
+});
+app.get('/api/device/:id/file', async (req, res) => {
+  const d = deviceDoc(req, res);
+  if (!d) return;
+  try {
+    const version = device.version(d.file_id);
+    const buf = await device.download('', d.file_id);
+    res.set('X-Wordless-Version', String(version)).type('application/octet-stream').send(buf);
+  } catch { res.status(404).json({ error: 'gone' }); }
+});
+// The desktop app has the last save: forget the copy, unless someone is still editing it.
+app.post('/api/device/:id/done', (req, res) => {
+  const d = deviceDoc(req, res);
+  if (!d) return;
+  if (d.session_key) return res.json({ removed: false });
+  device.remove(d.file_id);
+  db.deleteDoc(d.id);
+  res.json({ removed: true });
+});
+setInterval(() => {
+  for (const fileId of device.stale((id) => !!(db.docByFile('device', id) || {}).session_key)) {
+    const d = db.docByFile('device', fileId);
+    device.remove(fileId);
+    if (d) db.deleteDoc(d.id);
+  }
+}, 3600_000).unref();
+app.get('/desktop/link', (req, res) => {
+  const state = String(req.query.state || '');
+  if (!/^[a-f0-9]{32}$/.test(state)) return res.status(400).send(page('Wordless', 'Please start signing in from the Wordless app.'));
+  const pass = jwt.sign({ sub: req.user.id, email: req.user.email, name: req.user.name },
+    env.SESSION_SECRET, { audience: 'wordless-desktop', expiresIn: '2m', jwtid: crypto.randomBytes(16).toString('hex') });
+  const link = `wordless://signed-in?state=${state}&pass=${encodeURIComponent(pass)}`;
+  res.send(page('Back to the Wordless app', `You're signed in as ${escapeHtml(req.user.name)}. <a id="go" href="${link}">Open the Wordless app</a> to carry on, then you can close this tab.
+<script>location.href = document.getElementById('go').href;</script>`));
+});
+app.get('/desktop', (req, res) => res.sendFile(path.join(__dirname, 'public', 'desktop.html')));
+
 app.get('/api/recent', (req, res) => res.json(db.recentDocs(req.user.id)));
 app.post('/api/recent/:id/forget', (req, res) => { db.forgetDoc(req.user.id, req.params.id); res.json({ ok: true }); });
 
@@ -242,7 +318,8 @@ app.get('/api/docs/:id/config', async (req, res) => {
         mode: 'edit', lang: 'en',
         callbackUrl: `${INTERNAL_URL}/internal/callback/${d.id}`,
         user: { id: req.user.id, name: req.user.name },
-        customization: { autosave: true, forcesave: true, goback: { url: PUBLIC_URL + '/', text: 'All documents' } },
+        customization: { autosave: true, forcesave: true,
+          ...(d.provider === 'device' ? {} : { goback: { url: PUBLIC_URL + '/', text: 'All documents' } }) },
         coEditing: { mode: 'fast', change: true },
       },
     };
@@ -299,6 +376,9 @@ app.post('/internal/callback/:id', async (req, res) => {
 
 app.get('/edit/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'editor.html')));
 
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
 function page(title, html) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} - Wordless</title><link rel="stylesheet" href="/style.css"></head>
