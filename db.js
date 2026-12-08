@@ -1,7 +1,8 @@
-// Wordless keeps no documents. This small SQLite database holds only:
+// Wordless keeps no documents (beyond a short-lived copy of a desktop file that's open). This small SQLite database holds only:
 //   users        people who signed in through sixthdaystudios.com
 //   connections  their linked Google Drive / OneDrive (refresh token, encrypted)
 //   docs         one row per cloud file opened in Wordless: whose cloud it's in, and the live editing session
+//                (files from the desktop app are copied to DATA_DIR/device only while open: see device.js)
 //   used_passes  sign-in passes already used (each works once)
 const { DatabaseSync } = require('node:sqlite');
 const crypto = require('crypto');
@@ -81,9 +82,12 @@ module.exports = function openDb(dataDir, tokenKey) {
         .run(id, ownerId, provider, fileId, name, now());
       return this.doc(id);
     },
+    docByFile(provider, fileId) { return db.prepare('SELECT * FROM docs WHERE provider = ? AND file_id = ?').get(provider, fileId) || null; },
+    deleteDoc(id) { db.prepare('DELETE FROM docs WHERE id = ?').run(id); },
     doc(id) { return db.prepare('SELECT * FROM docs WHERE id = ?').get(id) || null; },
     recentDocs(ownerId) {
-      return db.prepare('SELECT id, provider, name, opened_at, saved_at FROM docs WHERE owner_id = ? ORDER BY opened_at DESC LIMIT 50').all(ownerId);
+      // Files from the desktop app aren't listed: they live on that computer, not in a cloud.
+      return db.prepare("SELECT id, provider, name, opened_at, saved_at FROM docs WHERE owner_id = ? AND provider != 'device' ORDER BY opened_at DESC LIMIT 50").all(ownerId);
     },
     setSessionKey(id, key) { db.prepare('UPDATE docs SET session_key = ? WHERE id = ?').run(key, id); },
     markSaved(id) { db.prepare('UPDATE docs SET saved_at = ? WHERE id = ?').run(now(), id); },

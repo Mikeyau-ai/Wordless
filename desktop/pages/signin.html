@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in - Wordless</title><link rel="stylesheet" href="style.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'"></head>
+<body><div class="box">
+  <h1>Wordless</h1>
+  <p>Sign in with your Sixth Day Studios account. Your web browser will open to sign you in, then bring you back here.</p>
+  <button id="go">Sign in</button>
+  <p id="wait" hidden>Finish signing in in your browser. This window carries on by itself.</p>
+</div>
+<script>
+document.getElementById('go').onclick = () => {
+  window.wordlessDesktop.signIn();
+  document.getElementById('wait').hidden = false;
+};
+</script></body></html>
