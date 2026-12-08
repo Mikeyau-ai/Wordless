@@ -9,20 +9,50 @@
 <body>
 <header class="top">
   <div class="brand">Wordless</div>
-  <div class="actions">
-    <button id="newBtn" class="primary">New document</button>
-    <span id="me" class="me"></span><a class="button" href="/auth/logout">Sign out</a>
-    <label class="button">Open .docx<input id="fileInput" type="file" accept=".docx" multiple hidden></label>
-  </div>
+  <div class="actions"><span id="me" class="me"></span><a class="button" href="/auth/logout">Sign out</a></div>
 </header>
 <main>
-  <div id="drop" class="drop">Drop .docx files here to open them</div>
-  <table class="docs">
-    <thead><tr><th>Name</th><th>Last edited</th><th></th></tr></thead>
-    <tbody id="list"></tbody>
-  </table>
-  <p id="empty" class="empty" hidden>No documents yet. Create one or open a .docx.</p>
+  <p id="notice" class="notice" hidden></p>
+
+  <section id="connectBox" class="card" hidden>
+    <h2>Connect your storage</h2>
+    <p class="muted">Wordless keeps no files. Your documents stay in your own cloud: Wordless opens the ones you choose and saves them back there.</p>
+    <div id="storageList" class="storage"></div>
+  </section>
+
+  <section id="work" hidden>
+    <div class="toolbar">
+      <div id="openButtons" class="actions"></div>
+      <div class="actions">
+        <button id="newBtn" class="primary">New document</button>
+        <label class="button">Upload .docx<input id="fileInput" type="file" accept=".docx" hidden></label>
+      </div>
+    </div>
+    <div id="drop" class="drop">Drop a .docx here to save it to your cloud and open it</div>
+    <h2>Recent</h2>
+    <table class="docs">
+      <thead><tr><th>Name</th><th>Where</th><th>Last opened</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+    <p id="empty" class="empty" hidden>Nothing opened yet.</p>
+    <details class="manage"><summary>Manage storage</summary><div id="manageList" class="storage"></div></details>
+  </section>
 </main>
+
+<dialog id="browser">
+  <div class="dlg-head"><strong id="browserTitle">OneDrive</strong><button id="browserClose">Close</button></div>
+  <div id="crumbs" class="crumbs"></div>
+  <ul id="browserList" class="browser-list"></ul>
+</dialog>
+
+<dialog id="where">
+  <form method="dialog">
+    <p><strong id="whereTitle">Save where?</strong></p>
+    <div id="whereList" class="storage"></div>
+    <p><button value="">Cancel</button></p>
+  </form>
+</dialog>
+
 <script src="/app.js"></script>
 </body>
 </html>

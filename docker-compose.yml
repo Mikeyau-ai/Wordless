@@ -1,5 +1,9 @@
-# Runs Wordless, ONLYOFFICE Docs and Caddy (automatic HTTPS) on one server.
-# Fill in a .env file next to this one (see .env.example).
+# Wordless: everything in one `docker compose up -d`. Fill in .env first (see .env.example).
+#   app            the Wordless web app (small, always on)
+#   onlyoffice     the editor (big; Wordless starts it when needed and stops it when idle)
+#   editor-switch  lets the app start/stop ONLY the editor container, nothing else in Docker
+#   caddy          sends /office/* to the editor and everything else to the app
+#   tunnel         Cloudflare Tunnel: puts caddy on https://$DOMAIN with no port forwarding
 services:
   app:
     build: .
@@ -8,25 +12,52 @@ services:
       PUBLIC_URL: https://${DOMAIN}
       INTERNAL_URL: http://app:3000
       DOCSERVER_URL: https://${DOMAIN}/office
+      DOCSERVER_INTERNAL_URL: http://onlyoffice
+      SITE_URL: ${SITE_URL:-https://sixthdaystudios.com}
       JWT_SECRET: ${JWT_SECRET}
+      LAUNCH_KEY: ${LAUNCH_KEY}
       SESSION_SECRET: ${SESSION_SECRET}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
-      ALLOWED_DOMAIN: ${ALLOWED_DOMAIN}
-      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      TOKEN_KEY: ${TOKEN_KEY}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_APP_ID: ${GOOGLE_APP_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      DOCKER_URL: http://editor-switch:2375
+      ONLYOFFICE_CONTAINER: wordless-onlyoffice
+      EDITOR_IDLE_MINUTES: ${EDITOR_IDLE_MINUTES:-15}
     volumes: [wordless-data:/data]
+
   onlyoffice:
     image: onlyoffice/documentserver:latest
+    container_name: wordless-onlyoffice
     restart: unless-stopped
     environment:
       JWT_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET}
       ALLOW_PRIVATE_IP_ADDRESS: "true"
     volumes: [onlyoffice-data:/var/www/onlyoffice/Data, onlyoffice-lib:/var/lib/onlyoffice]
+
+  editor-switch:
+    image: node:22-alpine
+    restart: unless-stopped
+    command: ["node", "/switch/switch.js"]
+    environment: { CONTAINER: wordless-onlyoffice }
+    volumes:
+      - ./editor-switch:/switch:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
   caddy:
     image: caddy:2
     restart: unless-stopped
-    ports: ["80:80", "443:443"]
     environment: { DOMAIN: "${DOMAIN}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data]
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN}" }
+
 volumes: { wordless-data: {}, onlyoffice-data: {}, onlyoffice-lib: {}, caddy-data: {} }

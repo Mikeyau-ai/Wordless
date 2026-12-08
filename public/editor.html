@@ -8,29 +8,36 @@
   html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
   #editor { height: 100%; }
   #msg { padding: 2rem; color: #444; }
+  #msg a { color: #3b5bdb; }
 </style>
 </head>
 <body>
 <div id="msg">Opening document…</div>
 <div id="editor"></div>
 <script>
-(async () => {
-  const id = location.pathname.split('/').pop();
+const msg = (html) => { document.getElementById('msg').innerHTML = html; };
+const id = location.pathname.split('/').pop();
+async function start(tries = 0) {
   const r = await fetch(`/api/docs/${id}/config`);
-  if (!r.ok) { document.getElementById('msg').textContent = 'Document not found.'; return; }
-  const { config, docServer } = await r.json();
-  document.title = config.document.title + ' - Wordless';
+  if (r.status === 401) return location.reload();
+  if (r.status === 503) {
+    msg('Starting the editor… this takes a few seconds.');
+    if (tries > 90) return msg('The editor is taking too long to start. Please try again in a minute.');
+    return setTimeout(() => start(tries + 1), 2000);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return msg((j.error || 'This document could not be opened.') + ' <a href="/">All documents</a>');
+  document.title = j.config.document.title + ' - Wordless';
   const s = document.createElement('script');
-  s.src = `${docServer}/web-apps/apps/api/documents/api.js`;
+  s.src = `${j.docServer}/web-apps/apps/api/documents/api.js`;
   s.onload = () => {
     document.getElementById('msg').remove();
-    new DocsAPI.DocEditor('editor', { ...config, width: '100%', height: '100%' });
+    new DocsAPI.DocEditor('editor', { ...j.config, width: '100%', height: '100%' });
   };
-  s.onerror = () => {
-    document.getElementById('msg').textContent = 'Could not reach the editing server.';
-  };
+  s.onerror = () => msg('Could not reach the editor. <a href="">Try again</a>');
   document.head.append(s);
-})();
+}
+start();
 </script>
 </body>
 </html>
