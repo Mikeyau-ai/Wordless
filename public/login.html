@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in - Wordless</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="login">
+  <h1>Wordless</h1>
+  <p>Sign in with your work Google account.</p>
+  <p id="err" class="error" hidden></p>
+  <a class="button primary" href="/auth/login">Sign in with Google</a>
+</div>
+<script>
+const e = new URLSearchParams(location.search).get('error');
+const msgs = {
+  domain: 'That Google account isn\'t allowed here. Try your work account.',
+  expired: 'Your sign-in took too long. Please try again.',
+  failed: 'Sign-in didn\'t work. Please try again.',
+};
+if (msgs[e]) { const p = document.getElementById('err'); p.textContent = msgs[e]; p.hidden = false; }
+</script>
+</body>
+</html>

@@ -14,7 +14,9 @@ function el(tag, attrs = {}, text) {
 }
 
 async function refresh() {
-  const docs = await (await fetch('/api/docs')).json();
+  const res = await fetch('/api/docs');
+  if (res.status === 401) return location.reload();
+  const docs = await res.json();
   list.replaceChildren();
   empty.hidden = docs.length > 0;
   for (const d of docs) {
@@ -36,13 +38,15 @@ async function refresh() {
       await fetch(`/api/docs/${d.id}/rename`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }),
       });
-      refresh();
+      fetch('/api/me').then(r => r.json()).then(u => { document.getElementById('me').textContent = u.email; });
+refresh();
     };
     const del = el('button', { className: 'danger' }, 'Delete');
     del.onclick = async () => {
       if (!confirm(`Delete "${d.name}"?`)) return;
       await fetch(`/api/docs/${d.id}`, { method: 'DELETE' });
-      refresh();
+      fetch('/api/me').then(r => r.json()).then(u => { document.getElementById('me').textContent = u.email; });
+refresh();
     };
     actions.append(share, dl, ren, del);
     tr.append(name, el('td', {}, when(d.modified)), actions);
@@ -57,7 +61,8 @@ async function uploadFiles(files) {
   const j = await r.json();
   if (!r.ok) return alert(j.error || 'Upload failed');
   if (j.ids.length === 1) location.href = `/edit/${j.ids[0]}`;
-  else refresh();
+  else fetch('/api/me').then(r => r.json()).then(u => { document.getElementById('me').textContent = u.email; });
+refresh();
 }
 
 document.getElementById('newBtn').onclick = async () => {
@@ -80,4 +85,5 @@ addEventListener('drop', (e) => {
   if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
 });
 
+fetch('/api/me').then(r => r.json()).then(u => { document.getElementById('me').textContent = u.email; });
 refresh();

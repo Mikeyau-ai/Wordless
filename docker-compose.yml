@@ -1,5 +1,5 @@
 # Runs Wordless, ONLYOFFICE Docs and Caddy (automatic HTTPS) on one server.
-# Set DOMAIN and JWT_SECRET in a .env file next to this one.
+# Fill in a .env file next to this one (see .env.example).
 services:
   app:
     build: .
@@ -9,6 +9,11 @@ services:
       INTERNAL_URL: http://app:3000
       DOCSERVER_URL: https://${DOMAIN}/office
       JWT_SECRET: ${JWT_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      ALLOWED_DOMAIN: ${ALLOWED_DOMAIN}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
     volumes: [wordless-data:/data]
   onlyoffice:
     image: onlyoffice/documentserver:latest

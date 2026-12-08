@@ -19,3 +19,9 @@ main { max-width: 1000px; margin: 28px auto; padding: 0 20px; }
 .row-actions { text-align: right; white-space: nowrap; }
 .row-actions > * { margin-left: 6px; padding: 4px 10px; font-size: 13px; }
 .empty { text-align: center; color: #6b7280; }
+.actions { align-items: center; }
+.me { color: #6b7280; font-size: 14px; }
+.login { max-width: 380px; margin: 120px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 36px; text-align: center; }
+.login h1 { margin: 0 0 8px; font-size: 26px; }
+.login p { color: #6b7280; }
+.login .error { color: #c92a2a; }

@@ -16,17 +16,7 @@
 <script>
 (async () => {
   const id = location.pathname.split('/').pop();
-  let name = localStorage.getItem('wordless-name');
-  if (!name) {
-    name = (prompt('Your name (shown to people editing with you)', '') || 'Guest').trim() || 'Guest';
-    localStorage.setItem('wordless-name', name);
-  }
-  let uid = localStorage.getItem('wordless-uid');
-  if (!uid) {
-    uid = crypto.getRandomValues(new Uint32Array(2)).join('');
-    localStorage.setItem('wordless-uid', uid);
-  }
-  const r = await fetch(`/api/docs/${id}/config?user=${encodeURIComponent(name)}&uid=${uid}`);
+  const r = await fetch(`/api/docs/${id}/config`);
   if (!r.ok) { document.getElementById('msg').textContent = 'Document not found.'; return; }
   const { config, docServer } = await r.json();
   document.title = config.document.title + ' - Wordless';

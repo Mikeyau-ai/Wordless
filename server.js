@@ -17,9 +17,19 @@ const DOCSERVER_URL = (process.env.DOCSERVER_URL || 'http://localhost').replace(
 const JWT_SECRET = process.env.JWT_SECRET;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const BLANK = path.join(__dirname, 'blank.docx');
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const ALLOWED_DOMAIN = (process.env.ALLOWED_DOMAIN || '').toLowerCase();
+const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS || '').split(',');
+// Separate from JWT_SECRET so ONLYOFFICE's secret can't mint logins.
+const SESSION_SECRET = process.env.SESSION_SECRET;
 
 if (!JWT_SECRET) {
   console.error('JWT_SECRET must be set (the same secret ONLYOFFICE Docs uses).');
+  process.exit(1);
+}
+if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !SESSION_SECRET || !(ALLOWED_DOMAIN || ALLOWED_EMAILS.some(Boolean))) {
+  console.error('Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET and ALLOWED_DOMAIN (or ALLOWED_EMAILS).');
   process.exit(1);
 }
 
@@ -59,6 +69,10 @@ function cleanName(name) {
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 app.use(express.json({ limit: '2mb' }));
+require('./auth')(app, {
+  publicUrl: PUBLIC_URL, clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET,
+  sessionSecret: SESSION_SECRET, allowedDomain: ALLOWED_DOMAIN, allowedEmails: ALLOWED_EMAILS,
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/docs', (req, res) => {
@@ -115,8 +129,8 @@ app.get('/api/docs/:id/config', (req, res) => {
   const { id } = req.params;
   const d = loadMeta()[id];
   if (!validId(id) || !d) return res.sendStatus(404);
-  const userName = String(req.query.user || 'Guest').slice(0, 60);
-  const userId = String(req.query.uid || crypto.randomBytes(6).toString('hex')).slice(0, 40);
+  const userName = String(req.user.name).slice(0, 60);
+  const userId = String(req.user.email).toLowerCase();
   const fileToken = jwt.sign({ id }, JWT_SECRET, { expiresIn: '1d' });
   const config = {
     document: {
